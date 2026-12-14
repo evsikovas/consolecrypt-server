@@ -86,6 +86,10 @@ jobs:
           docker build --file server/Dockerfile --tag cc-server:test .
           docker run --rm --network none cc-server:test --version
 
+      - uses: ./.github/actions/image-sbom
+        with:
+          image: cc-server:test
+
   release:
     name: Validate release tag and source
     needs: validate
@@ -174,6 +178,9 @@ jobs:
             --image "$IMAGE:$IMAGE_TAG" \
             --server-version "$SERVER_VERSION" \
             --source-code-url "$SOURCE_URL"
+      - uses: ./.github/actions/image-sbom
+        with:
+          image: ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}
       - name: Push the verified image
         env:
           ARCH: ${{ matrix.arch }}

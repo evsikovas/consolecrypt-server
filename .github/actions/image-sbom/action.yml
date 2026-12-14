@@ -1,0 +1,39 @@
+name: Record the local image's packages
+description: Generate and verify a CycloneDX inventory for the exact Docker image before publication
+inputs:
+  image:
+    description: Locally loaded Docker image
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LOCAL_IMAGE: ${{ inputs.image }}
+        SYFT_CHECK_FOR_APP_UPDATE: 'false'
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          x86_64) arch=amd64; sha=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b ;;
+          aarch64) arch=arm64; sha=8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6 ;;
+          *) exit 1 ;;
+        esac
+        out="$RUNNER_TEMP/image-sbom"
+        mkdir "$out"
+        tool="$(mktemp -d)"
+        curl --fail --silent --show-error --location --retry 3 \
+          "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_${arch}.tar.gz" -o "$tool/archive.tgz"
+        echo "$sha  $tool/archive.tgz" | sha256sum --check
+        tar -xzf "$tool/archive.tgz" -C "$tool" syft
+        id="$(docker image inspect "$LOCAL_IMAGE" --format '{{.Id}}')"
+        "$tool/syft" scan "docker:$LOCAL_IMAGE" -o "cyclonedx-json=$out/image.cdx.json"
+        jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' "$out/image.cdx.json"
+        test "$id" = "$(docker image inspect "$LOCAL_IMAGE" --format '{{.Id}}')"
+        printf '%s\n' "$id" "$GITHUB_SHA" > "$out/image-and-source.txt"
+        (cd "$out" && sha256sum image.cdx.json image-and-source.txt > SHA256SUMS)
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: image-sbom-${{ runner.arch }}
+        path: ${{ runner.temp }}/image-sbom/
+        retention-days: 30
+        if-no-files-found: error
