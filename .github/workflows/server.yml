@@ -2,6 +2,7 @@ name: Server
 
 on:
   push:
+    branches: ['codex/security-*']
     tags: ['v*']
 
 permissions:
@@ -71,6 +72,19 @@ jobs:
           CC_TEST_PG_TOOLS: docker exec -i ${{ job.services.postgres.id }}
           CC_TEST_PG_USER: postgres
         run: cargo test --locked --manifest-path server/Cargo.toml --all-targets -- --test-threads=4
+
+  candidate:
+    name: Build unpublished server image
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: |
+          docker build --file server/Dockerfile --tag cc-server:test .
+          docker run --rm --network none cc-server:test --version
 
   release:
     name: Validate release tag and source
