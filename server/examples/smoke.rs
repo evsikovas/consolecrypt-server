@@ -46,7 +46,7 @@ impl Device {
     }
     /// Proof of possession of the signing key (protocol 1.4, ADR-0006).
     fn proof(&self) -> Value {
-        let issued_at = chrono::Utc::now().timestamp();
+        let issued_at = time::OffsetDateTime::now_utc().unix_timestamp();
         let nonce = random_bytes::<32>();
         let msg = cc_protocol::canonical::device_login_message(self.id, issued_at, &nonce);
         json!({
@@ -122,7 +122,7 @@ struct Api {
 fn request_proof(device: &Device, method: &str, path_and_query: &str, body: &[u8]) -> String {
     use sha2::Digest as _;
     let nonce = random_bytes::<32>();
-    let issued_at = chrono::Utc::now().timestamp();
+    let issued_at = time::OffsetDateTime::now_utc().unix_timestamp();
     let body_hash: [u8; 32] = sha2::Sha256::digest(body).into();
     let msg = cc_protocol::canonical::request_proof_message(
         device.id,
@@ -332,7 +332,7 @@ async fn main() -> anyhow::Result<()> {
     ensure!(s == StatusCode::CREATED, "trust request: {s} {req}");
     let request_id: cc_protocol::DeviceRequestId =
         serde_json::from_value(req["request_id"].clone())?;
-    let issued_at = chrono::Utc::now().timestamp();
+    let issued_at = time::OffsetDateTime::now_utc().unix_timestamp();
     let message = cc_protocol::canonical::device_approval_message(
         request_id,
         dev_a.id,

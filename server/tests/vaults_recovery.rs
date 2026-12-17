@@ -465,8 +465,10 @@ async fn untrusted_device_schedules_a_deletion_a_trusted_one_cancels() {
     assert_eq!(s, StatusCode::ACCEPTED, "{body}");
     assert_eq!(body["state"], "pending_deletion");
     let scheduled = body["deletion_scheduled_at"].as_str().unwrap().to_owned();
-    let when = chrono::DateTime::parse_from_rfc3339(&scheduled).unwrap();
-    let days = (when.with_timezone(&chrono::Utc) - chrono::Utc::now()).num_hours();
+    let when =
+        time::OffsetDateTime::parse(&scheduled, &time::format_description::well_known::Rfc3339)
+            .unwrap();
+    let days = (when - time::OffsetDateTime::now_utc()).whole_hours();
     assert!((24 * 7 - 1..=24 * 7).contains(&days), "{scheduled}");
     // The vault keeps working meanwhile; a repeat cannot postpone it.
     assert_eq!(srv.changes(&a, vault.id, 0).await.0, StatusCode::OK);

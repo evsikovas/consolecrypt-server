@@ -12,7 +12,6 @@ use crate::state::AppState;
 use crate::util::parse_enum;
 use cc_protocol::vaults::{VaultInfo, VaultRole, VaultState};
 use cc_protocol::{Bytes, UserId, VaultId};
-use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use std::net::IpAddr;
 use uuid::Uuid;
@@ -24,9 +23,9 @@ pub struct VaultAccess {
     pub owner_user_id: UserId,
     pub role: VaultRole,
     pub state: VaultState,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub deletion_scheduled_at: Option<DateTime<Utc>>,
+    pub created_at: time::OffsetDateTime,
+    pub updated_at: time::OffsetDateTime,
+    pub deletion_scheduled_at: Option<time::OffsetDateTime>,
     pub latest_sequence: i64,
     /// T(V): the calling device holds a live device envelope for the vault.
     pub trusted: bool,
@@ -42,9 +41,9 @@ struct AccessRow {
     owner_user_id: Uuid,
     state: String,
     access_key_verifier: Vec<u8>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-    deletion_scheduled_at: Option<DateTime<Utc>>,
+    created_at: time::OffsetDateTime,
+    updated_at: time::OffsetDateTime,
+    deletion_scheduled_at: Option<time::OffsetDateTime>,
     role: String,
     last_sequence: i64,
     trusted: bool,
@@ -118,11 +117,11 @@ impl VaultAccess {
             owner_user_id: self.owner_user_id,
             role: self.role,
             state: self.state,
-            created_at: self.created_at,
-            updated_at: self.updated_at,
+            created_at: self.created_at.into(),
+            updated_at: self.updated_at.into(),
             latest_sequence: self.latest_sequence,
             caller_trusted: self.trusted,
-            deletion_scheduled_at: self.deletion_scheduled_at,
+            deletion_scheduled_at: self.deletion_scheduled_at.map(Into::into),
             epoch: Some(self.epoch),
         }
     }

@@ -175,9 +175,9 @@ pub struct DeviceProtectionConfig {
 }
 
 impl DeviceProtectionConfig {
-    /// Quarantine as a chrono duration (bounded by config validation).
-    pub fn quarantine_span(&self) -> chrono::Duration {
-        chrono::Duration::from_std(self.quarantine).unwrap_or(chrono::Duration::days(14))
+    /// Quarantine as a signed duration (bounded by config validation).
+    pub fn quarantine_span(&self) -> time::Duration {
+        time::Duration::try_from(self.quarantine).unwrap_or(time::Duration::days(14))
     }
 }
 
@@ -886,7 +886,7 @@ mod tests {
         assert!(c.device_protection.enabled);
         assert_eq!(
             c.device_protection.quarantine_span(),
-            chrono::Duration::days(7)
+            time::Duration::days(7)
         );
         assert_eq!(c.device_protection.envelopes_per_device_per_hour, 0);
         assert!(cfg(&[db, ("CC_DEVICE_QUARANTINE_DAYS", "366")]).is_err());

@@ -322,7 +322,7 @@ impl OidcProvider {
             issuer: &self.cfg.issuer,
             client_id: &self.cfg.client_id,
             nonce,
-            now: chrono::Utc::now().timestamp(),
+            now: time::OffsetDateTime::now_utc().unix_timestamp(),
         };
         let first = jwt::verify(token, &*self.jwks.read().await, &expect);
         match first {

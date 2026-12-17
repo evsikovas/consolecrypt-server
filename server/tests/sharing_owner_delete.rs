@@ -101,7 +101,7 @@ async fn owner_delete_is_restorable_once_within_the_window() {
     assert_eq!(page.items[0].last_revision, old.revision);
     assert_eq!(
         page.items[0].restorable_until - page.items[0].deleted_at,
-        chrono::Duration::days(30)
+        time::Duration::days(30)
     );
     let (_, other) = srv.get(DELETED_PATH, &editor.access).await;
     assert!(other["items"].as_array().unwrap().is_empty());

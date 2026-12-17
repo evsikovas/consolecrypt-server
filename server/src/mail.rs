@@ -209,7 +209,11 @@ impl Mailer for FileMailer {
             let message = build_message(&self.from, &msg)?;
             let name = format!(
                 "{}-{}-{}.eml",
-                chrono::Utc::now().format("%Y%m%dT%H%M%S"),
+                time::OffsetDateTime::now_utc()
+                    .format(time::macros::format_description!(
+                        "[year][month][day]T[hour][minute][second]"
+                    ))
+                    .expect("valid UTC date"),
                 msg.kind.as_str(),
                 uuid::Uuid::now_v7().simple()
             );
@@ -330,7 +334,7 @@ mod tests {
                         name: "Ноутбук",
                         platform: "linux",
                         client_version: Some("0.8.6"),
-                        at: chrono::Utc::now(),
+                        at: time::OffsetDateTime::now_utc(),
                         ip: Some("192.0.2.1".parse().unwrap()),
                     },
                     "ccd_x",

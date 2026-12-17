@@ -29,7 +29,6 @@ use cc_protocol::teams::{
 };
 use cc_protocol::vaults::VaultRole;
 use cc_protocol::{limits, paths, Bytes, ErrorCode, TeamInvitationId, UserId, VaultId};
-use chrono::{DateTime, Utc};
 use sqlx::types::Json as SqlJson;
 use sqlx::{PgConnection, PgExecutor};
 use std::collections::HashMap;
@@ -83,8 +82,8 @@ struct TeamRow {
     trusted: bool,
     last_sequence: i64,
     epoch: Uuid,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
+    updated_at: time::OffsetDateTime,
     members_count: i64,
     access_key_verifier: Vec<u8>,
 }
@@ -119,8 +118,8 @@ impl TeamRow {
             caller_trusted: self.trusted,
             latest_sequence: self.last_sequence,
             epoch: self.epoch,
-            created_at: self.created_at,
-            updated_at: self.updated_at,
+            created_at: self.created_at.into(),
+            updated_at: self.updated_at.into(),
         })
     }
 }
@@ -156,7 +155,7 @@ struct MemberRow {
     role: String,
     identity_encryption_key: Option<Vec<u8>>,
     identity_signing_key: Option<Vec<u8>>,
-    created_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
 }
 
 async fn live_members(conn: &mut PgConnection, vault_id: VaultId) -> AppResult<Vec<MemberRow>> {
@@ -179,7 +178,7 @@ fn member_dto(r: MemberRow) -> AppResult<TeamMember> {
         role: parse_enum(&r.role)?,
         encryption_key: Bytes::new(r.identity_encryption_key.unwrap_or_default()),
         signing_key: Bytes::new(r.identity_signing_key.unwrap_or_default()),
-        joined_at: r.created_at,
+        joined_at: r.created_at.into(),
     })
 }
 
@@ -232,8 +231,13 @@ pub async fn create_team(
     if req.vault_access_key.len() != limits::VAULT_ACCESS_KEY_LEN {
         return Err(AppError::bad_request("vault_access_key must be 32 bytes"));
     }
-    let now = Utc::now();
-    let head = log::check_genesis(req.vault_id, auth.user_id, &req.genesis, now.timestamp())?;
+    let now = time::OffsetDateTime::now_utc();
+    let head = log::check_genesis(
+        req.vault_id,
+        auth.user_id,
+        &req.genesis,
+        now.unix_timestamp(),
+    )?;
     let TeamLogOp::Genesis { owner } = &req.genesis.entry.op else {
         return Err(AppError::bad_request("the first entry must be genesis"));
     };
@@ -590,8 +594,8 @@ struct InvitationRow {
     status: String,
     identity_encryption_key: Option<Vec<u8>>,
     identity_signing_key: Option<Vec<u8>>,
-    created_at: DateTime<Utc>,
-    expires_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
+    expires_at: time::OffsetDateTime,
 }
 
 const INVITATION_SELECT: &str = "SELECT i.id, i.vault_id, i.inviter_user_id,
@@ -627,8 +631,8 @@ impl InvitationRow {
             note: self.note,
             status: parse_enum(&self.status)?,
             member_keys,
-            created_at: self.created_at,
-            expires_at: self.expires_at,
+            created_at: self.created_at.into(),
+            expires_at: self.expires_at.into(),
         })
     }
 
@@ -989,7 +993,7 @@ pub async fn submit_log(
     ApiJson(req): ApiJson<SubmitTeamLogRequest>,
 ) -> AppResult<Json<SubmitTeamLogResponse>> {
     require_enabled(&state)?;
-    let now = Utc::now();
+    let now = time::OffsetDateTime::now_utc();
     let mut tx = state.db.begin().await?;
     let st = log_state(&mut tx, vault_id).await?;
     let row = load_team(&mut *tx, &auth, vault_id).await?;
@@ -1000,7 +1004,7 @@ pub async fn submit_log(
             .check(&Uuid::from(auth.device_id))?;
         return Err(AppError::invalid_proof("invalid vault access key"));
     }
-    let head = log::check_append(&st, auth.user_id, &req.entry, now.timestamp())?;
+    let head = log::check_append(&st, auth.user_id, &req.entry, now.unix_timestamp())?;
     let op = req.entry.entry.op.clone();
     let mut removed: Option<UserId> = None;
     let mut rotated: Option<u32> = None;

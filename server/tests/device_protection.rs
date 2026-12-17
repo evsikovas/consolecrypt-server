@@ -342,7 +342,8 @@ async fn midnight_issuances_count_once_toward_both_account_limits() {
     let account = uuid::Uuid::new_v4();
     let device = uuid::Uuid::new_v4();
     let charge = |at: &str| {
-        let at = at.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+        let at = time::OffsetDateTime::parse(at, &time::format_description::well_known::Rfc3339)
+            .unwrap();
         async move {
             let mut tx = db.begin().await.unwrap();
             let exceeded: Option<(String, i32)> =

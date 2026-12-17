@@ -35,7 +35,6 @@ use cc_protocol::envelopes::{KeyEnvelope, RecipientType};
 use cc_protocol::events::ServerEvent;
 use cc_protocol::limits::MAX_SIGNATURE_SKEW_SECONDS;
 use cc_protocol::{DeviceId, DeviceRequestId, VaultId};
-use chrono::{DateTime, Utc};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
@@ -105,9 +104,9 @@ pub async fn create_trust_request(
     }
 
     let request_id = DeviceRequestId::new();
-    let expires_at = Utc::now()
-        + chrono::Duration::from_std(state.config.device_request_ttl)
-            .unwrap_or(chrono::Duration::hours(24));
+    let expires_at = time::OffsetDateTime::now_utc()
+        + time::Duration::try_from(state.config.device_request_ttl)
+            .unwrap_or(time::Duration::hours(24));
     let mut tx = state.db.begin().await?;
     crate::compatibility::lock_account(&mut tx, auth.user_id).await?;
     // A new request supersedes older pending ones of the same device.
@@ -214,7 +213,7 @@ pub async fn rename_device(
 struct LockedRequest {
     device_id: Uuid,
     status: String,
-    expires_at: DateTime<Utc>,
+    expires_at: time::OffsetDateTime,
 }
 
 #[derive(sqlx::FromRow)]
@@ -263,7 +262,7 @@ async fn lock_pending_request(
     if req.status != status_str(DeviceRequestStatus::Pending) {
         return Err(AppError::gone("the request is no longer pending"));
     }
-    if req.expires_at <= Utc::now() {
+    if req.expires_at <= time::OffsetDateTime::now_utc() {
         return Err(AppError::gone("the request has expired"));
     }
     Ok(())
@@ -445,7 +444,11 @@ pub async fn approve_device(
         }
         vault_ids.push(ve.vault_id);
     }
-    if Utc::now().timestamp().abs_diff(req.issued_at) > MAX_SIGNATURE_SKEW_SECONDS as u64 {
+    if time::OffsetDateTime::now_utc()
+        .unix_timestamp()
+        .abs_diff(req.issued_at)
+        > MAX_SIGNATURE_SKEW_SECONDS as u64
+    {
         return Err(AppError::invalid_proof(
             "approval issued_at is outside the allowed clock skew",
         ));
@@ -828,7 +831,7 @@ pub async fn revoke_device(
 struct DenyTokenRow {
     user_id: Uuid,
     device_id: Option<Uuid>,
-    created_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
 }
 
 /// `POST /v1/devices/deny` (unauthenticated) → `DenyDeviceResponse`. The

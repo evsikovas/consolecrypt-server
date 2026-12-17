@@ -13,14 +13,13 @@ use cc_protocol::auth::{SecretString, TokenPair};
 use cc_protocol::devices::RequestProof;
 use cc_protocol::events::ServerEvent;
 use cc_protocol::{DeviceId, ErrorCode, SessionId, UserId};
-use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use std::net::IpAddr;
 use std::time::Duration;
 use uuid::Uuid;
 
-fn after(ttl: Duration) -> DateTime<Utc> {
-    Utc::now() + chrono::Duration::from_std(ttl).unwrap_or(chrono::Duration::MAX)
+fn after(ttl: Duration) -> time::OffsetDateTime {
+    time::OffsetDateTime::now_utc() + time::Duration::try_from(ttl).unwrap_or(time::Duration::MAX)
 }
 
 /// Start a new session (refresh-token family) for `device_id`.
@@ -53,9 +52,9 @@ pub async fn create_session(
     Ok(TokenPair {
         session_id,
         access_token: access.token,
-        access_expires_at,
+        access_expires_at: access_expires_at.into(),
         refresh_token: refresh.token,
-        refresh_expires_at,
+        refresh_expires_at: refresh_expires_at.into(),
     })
 }
 
@@ -63,7 +62,7 @@ async fn insert_refresh_token(
     conn: &mut PgConnection,
     session_id: SessionId,
     token: &IssuedToken,
-    expires_at: DateTime<Utc>,
+    expires_at: time::OffsetDateTime,
 ) -> AppResult<()> {
     sqlx::query(
         "INSERT INTO refresh_tokens (token_hash, session_id, expires_at) VALUES ($1, $2, $3)",
@@ -80,9 +79,9 @@ async fn insert_refresh_token(
 struct RefreshRow {
     session_id: Uuid,
     user_id: Uuid,
-    token_expires_at: DateTime<Utc>,
-    used_at: Option<DateTime<Utc>>,
-    session_expires_at: DateTime<Utc>,
+    token_expires_at: time::OffsetDateTime,
+    used_at: Option<time::OffsetDateTime>,
+    session_expires_at: time::OffsetDateTime,
     session_revoked: bool,
     revoke_reason: Option<String>,
     device_id: Uuid,
@@ -257,7 +256,7 @@ async fn refresh_once(
             "refresh token reuse detected; the session was revoked",
         ));
     }
-    let now = Utc::now();
+    let now = time::OffsetDateTime::now_utc();
     if row.session_revoked && row.revoke_reason.as_deref() == Some(REVOKE_ACCOUNT_DISABLED) {
         return Err(crate::enterprise::recheck::account_disabled());
     }
@@ -317,9 +316,9 @@ async fn refresh_once(
     Ok(RefreshStep::Done(TokenPair {
         session_id,
         access_token: access.token,
-        access_expires_at,
+        access_expires_at: access_expires_at.into(),
         refresh_token: refresh.token,
-        refresh_expires_at,
+        refresh_expires_at: refresh_expires_at.into(),
     }))
 }
 

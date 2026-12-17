@@ -11,7 +11,6 @@ use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use cc_protocol::{DeviceId, SessionId, UserId};
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
@@ -42,7 +41,7 @@ struct AuthRow {
     session_id: Uuid,
     user_id: Uuid,
     device_id: Uuid,
-    access_expires_at: DateTime<Utc>,
+    access_expires_at: time::OffsetDateTime,
     session_revoked: bool,
     device_revoked: bool,
     signing_public_key: Vec<u8>,
@@ -102,7 +101,7 @@ pub(crate) async fn lookup(
     if !row.user_active {
         return Err(fail("user_disabled"));
     }
-    if row.access_expires_at <= Utc::now() {
+    if row.access_expires_at <= time::OffsetDateTime::now_utc() {
         return Err(fail("token_expired"));
     }
 

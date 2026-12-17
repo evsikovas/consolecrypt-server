@@ -24,7 +24,6 @@ use cc_protocol::vaults::{
     VaultState,
 };
 use cc_protocol::{EnvelopeId, ErrorCode, ProtocolVersion, VaultId};
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 /// `POST /v1/vaults` → `201 VaultInfo`. The calling device becomes trusted.
@@ -80,7 +79,7 @@ pub async fn create_vault(
             ),
         );
     }
-    let created: Option<(DateTime<Utc>, Uuid)> = sqlx::query_as(
+    let created: Option<(time::OffsetDateTime, Uuid)> = sqlx::query_as(
         "INSERT INTO vaults (id, owner_user_id, access_key_verifier, created_by_device_id)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO NOTHING
@@ -130,8 +129,8 @@ pub async fn create_vault(
             owner_user_id: auth.user_id,
             role: VaultRole::Owner,
             state: VaultState::Active,
-            created_at,
-            updated_at: created_at,
+            created_at: created_at.into(),
+            updated_at: created_at.into(),
             latest_sequence: 0,
             caller_trusted: true,
             deletion_scheduled_at: None,
@@ -146,9 +145,9 @@ struct VaultListRow {
     owner_user_id: Uuid,
     role: String,
     state: String,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-    deletion_scheduled_at: Option<DateTime<Utc>>,
+    created_at: time::OffsetDateTime,
+    updated_at: time::OffsetDateTime,
+    deletion_scheduled_at: Option<time::OffsetDateTime>,
     last_sequence: i64,
     trusted: bool,
     epoch: Uuid,
@@ -186,11 +185,11 @@ pub async fn list_vaults(
                 owner_user_id: r.owner_user_id.into(),
                 role: crate::util::parse_enum(&r.role)?,
                 state: crate::util::parse_enum(&r.state)?,
-                created_at: r.created_at,
-                updated_at: r.updated_at,
+                created_at: r.created_at.into(),
+                updated_at: r.updated_at.into(),
                 latest_sequence: r.last_sequence,
                 caller_trusted: r.trusted,
-                deletion_scheduled_at: r.deletion_scheduled_at,
+                deletion_scheduled_at: r.deletion_scheduled_at.map(Into::into),
                 epoch: Some(r.epoch),
             })
         })
@@ -561,7 +560,11 @@ pub async fn put_key_commitment(
     if req.signature.len() != limits::ED25519_SIGNATURE_LEN {
         return Err(AppError::bad_request("invalid signature"));
     }
-    if Utc::now().timestamp().abs_diff(req.issued_at) > limits::MAX_SIGNATURE_SKEW_SECONDS as u64 {
+    if time::OffsetDateTime::now_utc()
+        .unix_timestamp()
+        .abs_diff(req.issued_at)
+        > limits::MAX_SIGNATURE_SKEW_SECONDS as u64
+    {
         return Err(AppError::invalid_proof(
             "issued_at is outside the allowed clock skew",
         ));

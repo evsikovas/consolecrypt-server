@@ -870,10 +870,7 @@ pub async fn deleted(
             }
             Err(e) => return Err(e),
         };
-        type Retained = (
-            Option<chrono::DateTime<chrono::Utc>>,
-            Option<Json<SharedRevision>>,
-        );
+        type Retained = (Option<time::OffsetDateTime>, Option<Json<SharedRevision>>);
         let (deleted_at, retained): Retained =
             sqlx::query_as("SELECT deleted_at, restore_revision FROM shared_items WHERE id=$1")
                 .bind(id)
@@ -892,8 +889,9 @@ pub async fn deleted(
         let value = DeletedSharedItem {
             state: state(&row)?,
             last_revision: last_revision.0,
-            deleted_at,
-            restorable_until: deleted_at + chrono::Duration::days(i64::from(RESTORE_WINDOW_DAYS)),
+            deleted_at: deleted_at.into(),
+            restorable_until: (deleted_at + time::Duration::days(i64::from(RESTORE_WINDOW_DAYS)))
+                .into(),
             departed_user_ids: departed_user_ids.into_iter().map(Into::into).collect(),
         };
         bytes += serde_json::to_vec(&value)

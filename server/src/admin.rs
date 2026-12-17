@@ -282,7 +282,7 @@ pub async fn auth_status(pool: &PgPool, config: &Config) -> anyhow::Result<Vec<S
             ));
         }
     }
-    let last: Option<(String, bool, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+    let last: Option<(String, bool, String, time::OffsetDateTime)> = sqlx::query_as(
         "SELECT provider, ok, detail, checked_at FROM auth_provider_status WHERE singleton",
     )
     .fetch_optional(pool)
@@ -292,7 +292,7 @@ pub async fn auth_status(pool: &PgPool, config: &Config) -> anyhow::Result<Vec<S
             "last check: {} {} at {} — {}",
             p,
             if ok { "OK" } else { "FAILED" },
-            at.to_rfc3339(),
+            cc_protocol::Timestamp::from(at).rfc3339_offset(),
             detail
         ),
         None => "last check: none recorded".to_owned(),

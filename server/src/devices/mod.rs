@@ -18,7 +18,6 @@ use cc_protocol::devices::{
 };
 use cc_protocol::{canonical, limits};
 use cc_protocol::{DeviceId, DeviceRequestId, SessionId, UserId, VaultId};
-use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -189,7 +188,7 @@ async fn check_device_quota(
     if per_day > 0 && recent >= per_day {
         // The window drops below the limit when the per_day-th newest device
         // of the last 24 hours leaves it.
-        let until: Option<DateTime<Utc>> = sqlx::query_scalar(
+        let until: Option<time::OffsetDateTime> = sqlx::query_scalar(
             "SELECT created_at + interval '1 day' FROM devices
               WHERE user_id = $1 AND created_at > now() - interval '1 day'
               ORDER BY created_at DESC OFFSET $2 LIMIT 1",
@@ -205,7 +204,7 @@ async fn check_device_quota(
                 serde_json::json!({
                     "reason": reason::DEVICE_DAILY_LIMIT,
                     "limit": per_day,
-                    "until": until.unwrap_or_else(|| Utc::now() + chrono::Duration::days(1)),
+                    "until": cc_protocol::Timestamp::from(until.unwrap_or_else(|| time::OffsetDateTime::now_utc() + time::Duration::days(1))),
                 }),
             ),
         );
@@ -234,7 +233,10 @@ pub async fn is_known_device(
     let (Some(key), Some(nonce)) = (key, proof.nonce.to_array::<32>()) else {
         return Ok(false);
     };
-    if Utc::now().timestamp().abs_diff(proof.issued_at) > limits::MAX_SIGNATURE_SKEW_SECONDS as u64
+    if time::OffsetDateTime::now_utc()
+        .unix_timestamp()
+        .abs_diff(proof.issued_at)
+        > limits::MAX_SIGNATURE_SKEW_SECONDS as u64
     {
         return Ok(false);
     }
@@ -271,7 +273,7 @@ pub async fn verify_device_proof(
         .nonce
         .to_array()
         .ok_or_else(|| AppError::bad_request("device_proof.nonce must be 32 bytes"))?;
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     if now.abs_diff(proof.issued_at) > limits::MAX_SIGNATURE_SKEW_SECONDS as u64 {
         return Err(proof_error("stale"));
     }
@@ -311,10 +313,10 @@ pub(crate) struct DeviceRow {
     pub platform: String,
     pub encryption_public_key: Vec<u8>,
     pub signing_public_key: Vec<u8>,
-    pub created_at: DateTime<Utc>,
-    pub last_seen_at: Option<DateTime<Utc>>,
-    pub revoked_at: Option<DateTime<Utc>>,
-    pub quarantine_lifted_at: Option<DateTime<Utc>>,
+    pub created_at: time::OffsetDateTime,
+    pub last_seen_at: Option<time::OffsetDateTime>,
+    pub revoked_at: Option<time::OffsetDateTime>,
+    pub quarantine_lifted_at: Option<time::OffsetDateTime>,
     pub client_version: Option<String>,
 }
 
@@ -369,12 +371,12 @@ fn to_info(
         } else {
             DeviceStatus::Active
         },
-        created_at: row.created_at,
-        last_seen_at: row.last_seen_at,
-        revoked_at: row.revoked_at,
+        created_at: row.created_at.into(),
+        last_seen_at: row.last_seen_at.map(Into::into),
+        revoked_at: row.revoked_at.map(Into::into),
         is_current: row.id == Uuid::from(current),
         trusted: !trusted.is_empty(),
-        quarantine_until,
+        quarantine_until: quarantine_until.map(Into::into),
         trusted_vaults: trusted,
         client_version: row.client_version,
     })
@@ -429,11 +431,11 @@ struct RequestRow {
     id: Uuid,
     device_id: Uuid,
     status: String,
-    created_at: DateTime<Utc>,
-    expires_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
+    expires_at: time::OffsetDateTime,
     approved_by_device_id: Option<Uuid>,
     intent_device_id: Option<Uuid>,
-    intent_at: Option<DateTime<Utc>>,
+    intent_at: Option<time::OffsetDateTime>,
     vault_ids: Vec<Uuid>,
 }
 
@@ -444,10 +446,13 @@ const REQUEST_SELECT: &str = "SELECT r.id, r.device_id, r.status, r.created_at, 
        FROM device_requests r
        LEFT JOIN device_request_vaults rv ON rv.request_id = r.id";
 
-fn effective_status(status: &str, expires_at: DateTime<Utc>) -> AppResult<DeviceRequestStatus> {
+fn effective_status(
+    status: &str,
+    expires_at: time::OffsetDateTime,
+) -> AppResult<DeviceRequestStatus> {
     let s: DeviceRequestStatus = parse_enum(status)?;
     Ok(
-        if s == DeviceRequestStatus::Pending && expires_at <= Utc::now() {
+        if s == DeviceRequestStatus::Pending && expires_at <= time::OffsetDateTime::now_utc() {
             DeviceRequestStatus::Expired
         } else {
             s
@@ -506,7 +511,7 @@ async fn approver_of(
         platform: parse_enum(&d.platform)?,
         encryption_public_key: d.encryption_public_key.into(),
         signing_public_key: d.signing_public_key.into(),
-        announced_at: at,
+        announced_at: at.into(),
     }))
 }
 
@@ -541,8 +546,8 @@ fn request_to_dto(
         device,
         vault_ids: row.vault_ids.into_iter().map(VaultId::from).collect(),
         status: effective_status(&row.status, row.expires_at)?,
-        created_at: row.created_at,
-        expires_at: row.expires_at,
+        created_at: row.created_at.into(),
+        expires_at: row.expires_at.into(),
         approved_by_device_id: row.approved_by_device_id.map(DeviceId::from),
         approver,
     })

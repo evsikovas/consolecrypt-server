@@ -2,7 +2,6 @@
 //! Identity locks precede all sharing item locks (same order as revocation).
 use crate::auth::AuthContext;
 use crate::error::{AppError, AppResult};
-use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
@@ -73,7 +72,14 @@ pub(super) async fn lock_identities(
 pub(super) async fn recheck_session(conn: &mut PgConnection, auth: &AuthContext) -> AppResult<()> {
     // Lock AFTER devices/users, matching account and device revocation paths.
     // Check the exact access hash again: an AuthContext may predate rotation.
-    type SessionRow = (Uuid, Uuid, Vec<u8>, DateTime<Utc>, DateTime<Utc>, bool);
+    type SessionRow = (
+        Uuid,
+        Uuid,
+        Vec<u8>,
+        time::OffsetDateTime,
+        time::OffsetDateTime,
+        bool,
+    );
     let row: Option<SessionRow> = sqlx::query_as(
         "SELECT user_id, device_id, access_token_hash, access_expires_at, expires_at,
                 revoked_at IS NOT NULL FROM sessions WHERE id = $1 FOR SHARE",
@@ -83,7 +89,7 @@ pub(super) async fn recheck_session(conn: &mut PgConnection, auth: &AuthContext)
     .await?;
     let (user, device, hash, access_expires, expires, revoked) =
         row.ok_or_else(AppError::unauthorized)?;
-    let now = Utc::now();
+    let now = time::OffsetDateTime::now_utc();
     if user != Uuid::from(auth.user_id)
         || device != Uuid::from(auth.device_id)
         || hash.as_slice() != auth.access_token_hash

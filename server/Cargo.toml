@@ -9,7 +9,7 @@ name = "consolecrypt-server"
 description = "Self-hosted zero-knowledge sync server for ConsoleCrypt"
 version = "0.2.12"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "AGPL-3.0-only"
 repository = "https://github.com/evsikovas/consolecrypt-server"
 authors = ["Alexander Evsikov <i@evsikov.net>"]
@@ -37,12 +37,12 @@ tokio = { version = "1", features = ["full"] }
 axum = { version = "0.8", features = ["ws", "macros"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["trace", "sensitive-headers", "limit", "set-header", "catch-panic", "timeout"] }
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "json", "migrate", "macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 semver = "=1.0.28"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
-chrono = { version = "0.4", default-features = false, features = ["serde", "clock", "std"] }
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
 base64 = "0.22"
 thiserror = "2"
 anyhow = "1"

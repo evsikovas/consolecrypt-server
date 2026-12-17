@@ -264,7 +264,7 @@ async fn expiry_while_waiting_denies_read_and_rolls_back_write() {
     let old = create(&srv, &owner, &[]).await;
     let id = old.access.manifest.share_id;
     let held = hold_item(&srv.state.db, id).await;
-    let deadline: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+    let deadline: time::OffsetDateTime = sqlx::query_scalar(
         "UPDATE sessions SET access_expires_at=clock_timestamp()+interval '5 seconds'
          WHERE id=$1 RETURNING access_expires_at",
     )
@@ -284,7 +284,8 @@ async fn expiry_while_waiting_denies_read_and_rolls_back_write() {
     wait_for_item_waiters(&srv.state.db, 2).await;
     // Neither task can complete until release. Use the actual stored deadline
     // so this checks expiry after a lock wait, not a stale initial session.
-    let remaining = (deadline - chrono::Utc::now()).to_std().unwrap_or_default();
+    let remaining = std::time::Duration::try_from(deadline - time::OffsetDateTime::now_utc())
+        .unwrap_or_default();
     tokio::time::sleep(remaining + Duration::from_millis(50)).await;
     held.commit().await.unwrap();
     for result in [completed(read).await, completed(write).await] {

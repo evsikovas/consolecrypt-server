@@ -279,7 +279,7 @@ fn sign(c: &Ctx, header: &Value, claims: &Value) -> String {
 }
 
 fn id_token(c: &Ctx, user: &MockUser, nonce: Option<&str>, tweak: Tweak, groups: bool) -> String {
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     let mut claims = json!({
         "iss": c.issuer, "aud": c.client_id, "sub": user.sub, "iat": now, "exp": now + 300,
     });

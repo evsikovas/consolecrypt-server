@@ -16,7 +16,6 @@ use cc_protocol::{
     sharing_enrollment::*,
     Bytes, ShareId,
 };
-use chrono::Utc;
 use sqlx::{types::Json, PgConnection};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -41,7 +40,7 @@ fn verify(
     Ok(())
 }
 fn current(not_before: i64, expires_at: i64) -> AppResult<()> {
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     if now < not_before || now >= expires_at {
         return Err(records::conflict());
     }
@@ -293,7 +292,7 @@ pub async fn publish_grant(
         )
         .bind(Uuid::from(id))
         .bind(g.access_manifest_hash.as_slice())
-        .bind(Utc::now().timestamp())
+        .bind(time::OffsetDateTime::now_utc().unix_timestamp())
         .fetch_one(&mut *tx)
         .await?;
         if total >= MAX_RETAINED_GRANTS_PER_SHARE as i64 || active >= MAX_GRANTS_PER_SHARE as i64 {
@@ -573,7 +572,7 @@ pub async fn submit_request(
     )
     .bind(Uuid::from(id))
     .bind(value.grant_id)
-    .bind(Utc::now().timestamp())
+    .bind(time::OffsetDateTime::now_utc().unix_timestamp())
     .bind(service::manifest_hash(access)?.as_slice())
     .fetch_one(&mut *tx)
     .await?;
@@ -613,7 +612,7 @@ async fn display_status(
         return Ok(value);
     }
     let r = &value.request.request;
-    if Utc::now().timestamp() >= r.expires_at {
+    if time::OffsetDateTime::now_utc().unix_timestamp() >= r.expires_at {
         value.status = OwnDeviceRequestStatus::Expired;
         return Ok(value);
     }

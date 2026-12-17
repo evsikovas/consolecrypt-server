@@ -341,7 +341,7 @@ impl TestServer {
             method,
             path_and_query,
             body,
-            chrono::Utc::now().timestamp(),
+            time::OffsetDateTime::now_utc().unix_timestamp(),
         ))
     }
 
@@ -620,7 +620,10 @@ impl TestDevice {
 
     /// A fresh device proof of possession (ADR-0006).
     pub fn proof(&self) -> Value {
-        self.proof_at(chrono::Utc::now().timestamp(), random::<32>())
+        self.proof_at(
+            time::OffsetDateTime::now_utc().unix_timestamp(),
+            random::<32>(),
+        )
     }
 
     pub fn proof_at(&self, issued_at: i64, nonce: [u8; 32]) -> Value {
@@ -892,7 +895,7 @@ pub fn approve_body(
 }
 
 pub fn now_unix() -> i64 {
-    chrono::Utc::now().timestamp()
+    time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 pub fn device_path(template: &str, device: DeviceId) -> String {

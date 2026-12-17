@@ -54,7 +54,7 @@ impl TeamKey {
             vault_id: vault,
             seq,
             previous_hash: Bytes::new(prev.to_vec()),
-            issued_at: chrono::Utc::now().timestamp(),
+            issued_at: time::OffsetDateTime::now_utc().unix_timestamp(),
             actor_user_id: self.user,
             actor_signing_key: Bytes::new(self.signing.verifying_key().to_bytes().to_vec()),
             op,

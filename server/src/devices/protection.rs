@@ -28,7 +28,6 @@ use crate::state::AppState;
 use cc_protocol::devices::DeviceRegistration;
 use cc_protocol::events::ServerEvent;
 use cc_protocol::{DeviceId, UserId, VaultId};
-use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
 use std::net::IpAddr;
 use uuid::Uuid;
@@ -50,22 +49,22 @@ pub(crate) fn trusted_sql(col: &str) -> String {
 /// End of the quarantine of a device, if it is still running.
 pub fn quarantine_end(
     prot: &DeviceProtectionConfig,
-    created_at: DateTime<Utc>,
-    lifted_at: Option<DateTime<Utc>>,
-    revoked_at: Option<DateTime<Utc>>,
-) -> Option<DateTime<Utc>> {
+    created_at: time::OffsetDateTime,
+    lifted_at: Option<time::OffsetDateTime>,
+    revoked_at: Option<time::OffsetDateTime>,
+) -> Option<time::OffsetDateTime> {
     if !prot.enabled || lifted_at.is_some() || revoked_at.is_some() {
         return None;
     }
     let end = created_at + prot.quarantine_span();
-    (end > Utc::now()).then_some(end)
+    (end > time::OffsetDateTime::now_utc()).then_some(end)
 }
 
 #[derive(sqlx::FromRow)]
 struct QuarantineRow {
-    created_at: DateTime<Utc>,
-    quarantine_lifted_at: Option<DateTime<Utc>>,
-    revoked_at: Option<DateTime<Utc>>,
+    created_at: time::OffsetDateTime,
+    quarantine_lifted_at: Option<time::OffsetDateTime>,
+    revoked_at: Option<time::OffsetDateTime>,
 }
 
 /// Quarantine end of `device_id` (None when not in quarantine).
@@ -73,7 +72,7 @@ pub async fn quarantine_of<'e>(
     db: impl PgExecutor<'e>,
     prot: &DeviceProtectionConfig,
     device_id: DeviceId,
-) -> AppResult<Option<DateTime<Utc>>> {
+) -> AppResult<Option<time::OffsetDateTime>> {
     if !prot.enabled {
         return Ok(None);
     }
@@ -186,7 +185,7 @@ pub async fn meter_unlock_material(
     let user = Uuid::from(auth.user_id);
     let device = Uuid::from(auth.device_id);
     let mut tx = state.db.begin().await?;
-    let issued_at: Option<DateTime<Utc>> = sqlx::query_scalar(
+    let issued_at: Option<time::OffsetDateTime> = sqlx::query_scalar(
         "INSERT INTO envelope_issuances (device_id, vault_id, window_start)
          VALUES ($1, $2, date_trunc('hour', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
          ON CONFLICT DO NOTHING RETURNING now()",
@@ -300,16 +299,20 @@ async fn notify_new_device(
     ip: Option<IpAddr>,
 ) -> AppResult<()> {
     let prot = &state.config.device_protection;
-    let (email, name, created_at, client_version): (String, String, DateTime<Utc>, Option<String>) =
-        sqlx::query_as(
-            "SELECT u.email, d.name, d.created_at, d.client_version
+    let (email, name, created_at, client_version): (
+        String,
+        String,
+        time::OffsetDateTime,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT u.email, d.name, d.created_at, d.client_version
                FROM devices d JOIN users u ON u.id = d.user_id
               WHERE d.id = $1 AND d.user_id = $2",
-        )
-        .bind(Uuid::from(reg.device_id))
-        .bind(Uuid::from(user_id))
-        .fetch_one(&state.db)
-        .await?;
+    )
+    .bind(Uuid::from(reg.device_id))
+    .bind(Uuid::from(user_id))
+    .fetch_one(&state.db)
+    .await?;
     state
         .events
         .publish_user(
@@ -318,7 +321,7 @@ async fn notify_new_device(
                 device_id: reg.device_id,
                 name: name.clone(),
                 platform: reg.platform,
-                created_at,
+                created_at: created_at.into(),
             },
         )
         .await;
@@ -378,13 +381,13 @@ mod tests {
 
     #[test]
     fn quarantine_window() {
-        let now = Utc::now();
-        let young = now - chrono::Duration::days(2);
-        let old = now - chrono::Duration::days(15);
+        let now = time::OffsetDateTime::now_utc();
+        let young = now - time::Duration::days(2);
+        let old = now - time::Duration::days(15);
         let p = prot(true);
         assert_eq!(
             quarantine_end(&p, young, None, None),
-            Some(young + chrono::Duration::days(14))
+            Some(young + time::Duration::days(14))
         );
         assert_eq!(quarantine_end(&p, old, None, None), None);
         assert_eq!(quarantine_end(&p, young, Some(now), None), None);

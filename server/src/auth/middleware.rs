@@ -19,7 +19,6 @@ use axum::response::{IntoResponse, Response};
 use cc_protocol::devices::RequestProof;
 use cc_protocol::version::HEADER_DEVICE_PROOF;
 use cc_protocol::{canonical, limits, paths, DeviceId};
-use chrono::Utc;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
@@ -120,7 +119,7 @@ pub(crate) async fn verify_request_proof<'e>(
     body_hash: &[u8; 32],
     proof: &RequestProof,
 ) -> Result<(), AppError> {
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     if now.abs_diff(proof.issued_at) > limits::MAX_REQUEST_PROOF_SKEW_SECONDS as u64 {
         return Err(proof_error("stale"));
     }

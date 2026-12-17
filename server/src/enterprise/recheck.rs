@@ -27,7 +27,6 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use cc_protocol::events::ServerEvent;
 use cc_protocol::{ErrorCode, UserId};
-use chrono::{DateTime, Utc};
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -64,12 +63,12 @@ pub enum Due {
 #[derive(sqlx::FromRow)]
 struct IdentityRow {
     subject: String,
-    checked_at: DateTime<Utc>,
+    checked_at: time::OffsetDateTime,
     upstream_refresh_token: Option<Vec<u8>>,
 }
 
-fn span(d: Duration) -> chrono::Duration {
-    chrono::Duration::from_std(d).unwrap_or(chrono::Duration::MAX)
+fn span(d: Duration) -> time::Duration {
+    time::Duration::try_from(d).unwrap_or(time::Duration::MAX)
 }
 
 /// Decide inside the refresh transaction (cheap, no network).
@@ -81,7 +80,7 @@ pub async fn due(
     let Some(ent) = &state.enterprise else {
         return Ok(Due::No);
     };
-    let checked: Option<DateTime<Utc>> = sqlx::query_scalar(
+    let checked: Option<time::OffsetDateTime> = sqlx::query_scalar(
         "SELECT checked_at FROM account_identities
           WHERE account_id = $1 AND provider = $2 AND issuer = $3",
     )
@@ -92,7 +91,11 @@ pub async fn due(
     .await?;
     match checked {
         None => Err(super::enterprise_auth_required()),
-        Some(at) if Utc::now() - at < span(state.config.auth.recheck_interval) => Ok(Due::No),
+        Some(at)
+            if time::OffsetDateTime::now_utc() - at < span(state.config.auth.recheck_interval) =>
+        {
+            Ok(Due::No)
+        }
         Some(_) => Ok(Due::Yes),
     }
 }
@@ -194,7 +197,7 @@ pub async fn run(state: &AppState, user_id: UserId) -> AppResult<Outcome> {
         // Locked by a concurrent check (or unlinked meanwhile).
         return Ok(Outcome::Ok);
     };
-    let now = Utc::now();
+    let now = time::OffsetDateTime::now_utc();
     if now - row.checked_at < span(auth.recheck_interval) {
         return Ok(Outcome::Ok);
     }

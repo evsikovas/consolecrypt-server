@@ -22,7 +22,6 @@ use cc_protocol::sync::{
     PushRequest, PushResponse, SnapshotQuery, SnapshotResponse, OBJECT_FORMAT_V1,
 };
 use cc_protocol::{DeviceId, VaultId};
-use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
@@ -498,7 +497,7 @@ struct ObjectRow {
     wrapped_dek: Option<Vec<u8>>,
     wrapped_dek_nonce: Option<Vec<u8>>,
     writer_device_id: Uuid,
-    updated_at: DateTime<Utc>,
+    updated_at: time::OffsetDateTime,
 }
 
 /// Per-item overhead counted against the page byte budget (ids, nonces,
@@ -537,7 +536,7 @@ impl ObjectRow {
             deleted: self.deleted,
             body,
             writer_device_id: self.writer_device_id.into(),
-            updated_at: self.updated_at,
+            updated_at: self.updated_at.into(),
         })
     }
 }

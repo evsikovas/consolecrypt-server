@@ -1,7 +1,2 @@
-[[exception]]
-id = "RUSTSEC-2026-0543"
-package = "chrono"
-version = "0.4.45"
-expires = "2027-01-21"
-owner = "ConsoleCrypt maintainers"
-reason = "Maintenance notice reviewed 2026-12-14. Keep the shared protocol UTC encoding stable while testing migration to time. No other advisory or package version is covered."
+# Owner: Alexander Evsikov (@evsikovas)
+# No active exceptions.

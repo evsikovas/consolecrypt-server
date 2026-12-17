@@ -9,7 +9,6 @@ use crate::error::{AppError, AppResult};
 use crate::util::{enum_str, parse_enum};
 use cc_protocol::envelopes::{EnvelopeMetadata, KeyEnvelope, NewEnvelope, RecipientType};
 use cc_protocol::{DeviceId, EnvelopeId, VaultId};
-use chrono::{DateTime, Utc};
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
@@ -37,9 +36,9 @@ pub(crate) struct EnvelopeRow {
     metadata: Json<EnvelopeMetadata>,
     ciphertext: Vec<u8>,
     nonce: Vec<u8>,
-    created_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
     created_by_device_id: Option<Uuid>,
-    revoked_at: Option<DateTime<Utc>>,
+    revoked_at: Option<time::OffsetDateTime>,
 }
 
 pub(crate) const ENVELOPE_COLUMNS: &str = "id, vault_id, recipient_type, recipient_id, kind, \
@@ -56,9 +55,9 @@ impl EnvelopeRow {
             metadata: self.metadata.0,
             ciphertext: self.ciphertext.into(),
             nonce: self.nonce.into(),
-            created_at: self.created_at,
+            created_at: self.created_at.into(),
             created_by_device_id: self.created_by_device_id.map(DeviceId::from),
-            revoked_at: self.revoked_at,
+            revoked_at: self.revoked_at.map(Into::into),
         })
     }
 }

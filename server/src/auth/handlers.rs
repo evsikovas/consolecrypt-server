@@ -26,7 +26,6 @@ use cc_protocol::auth::{
 use cc_protocol::devices::DeviceStatus;
 use cc_protocol::events::ServerEvent;
 use cc_protocol::{DeviceId, ErrorCode, UserId};
-use chrono::{DateTime, Utc};
 use std::net::IpAddr;
 use uuid::Uuid;
 
@@ -461,7 +460,7 @@ pub async fn logout(
         Some(until) => Json(LogoutResponse {
             sessions_revoked: u32::try_from(count).unwrap_or(u32::MAX),
             trusted_devices_kept: trusted_kept,
-            quarantine_until: Some(until),
+            quarantine_until: Some(until.into()),
         })
         .into_response(),
         None => StatusCode::NO_CONTENT.into_response(),
@@ -490,7 +489,7 @@ async fn trusted_devices_besides(
 struct MeRow {
     email: String,
     email_verified: bool,
-    created_at: DateTime<Utc>,
+    created_at: time::OffsetDateTime,
 }
 
 /// `GET /v1/auth/me` → `AccountInfo`
@@ -506,7 +505,7 @@ pub async fn me(State(state): State<AppState>, auth: AuthContext) -> AppResult<J
         user_id: auth.user_id,
         email: row.email,
         email_verified: row.email_verified,
-        created_at: row.created_at,
+        created_at: row.created_at.into(),
         current_device_id: auth.device_id,
         current_session_id: auth.session_id,
     }))

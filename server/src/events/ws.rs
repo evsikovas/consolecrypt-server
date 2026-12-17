@@ -103,7 +103,7 @@ async fn run(mut socket: WebSocket, state: AppState, auth: AuthContext) {
 
     let hello = ServerEvent::Hello {
         protocol_version: PROTOCOL_VERSION,
-        server_time: chrono::Utc::now(),
+        server_time: cc_protocol::Timestamp::now(),
         session_id: auth.session_id,
     };
     if send_event(&mut socket, &hello).await.is_err() {

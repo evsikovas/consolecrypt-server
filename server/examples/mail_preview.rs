@@ -31,7 +31,7 @@ fn main() -> anyhow::Result<()> {
         name: "Рабочий MacBook",
         platform: "macos",
         client_version: Some("0.9.2"),
-        at: chrono::Utc::now(),
+        at: time::OffsetDateTime::now_utc(),
         ip: Some("192.0.2.10".parse()?),
     };
     std::fs::create_dir_all(&out)?;

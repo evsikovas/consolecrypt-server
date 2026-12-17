@@ -278,12 +278,17 @@ pub struct NewDeviceInfo<'a> {
     pub name: &'a str,
     pub platform: &'a str,
     pub client_version: Option<&'a str>,
-    pub at: chrono::DateTime<chrono::Utc>,
+    pub at: time::OffsetDateTime,
     pub ip: Option<std::net::IpAddr>,
 }
 
 pub fn new_device(ctx: Ctx<'_>, to: &str, info: &NewDeviceInfo<'_>, token: &str) -> MailMessage {
-    let at = info.at.format("%Y-%m-%d %H:%M UTC").to_string();
+    let at = info
+        .at
+        .format(time::macros::format_description!(
+            "[year]-[month]-[day] [hour]:[minute] UTC"
+        ))
+        .expect("valid UTC date");
     let version = info.client_version.unwrap_or("—").to_owned();
     let ip = info
         .ip
@@ -946,7 +951,7 @@ mod tests {
             name: "Stranger <laptop>",
             platform: "cli",
             client_version: Some("0.9.2"),
-            at: chrono::DateTime::from_timestamp(1_790_000_000, 0).unwrap(),
+            at: time::OffsetDateTime::from_unix_timestamp(1_790_000_000).unwrap(),
             ip: Some("192.0.2.1".parse().unwrap()),
         };
         let m = new_device(

@@ -169,12 +169,12 @@ impl AppError {
     }
 
     /// `403 device_in_quarantine` with `details.until` (protocol 1.7).
-    pub fn device_in_quarantine(until: chrono::DateTime<chrono::Utc>) -> Self {
+    pub fn device_in_quarantine(until: time::OffsetDateTime) -> Self {
         Self::new(
             ErrorCode::DeviceInQuarantine,
             "this device is new and cannot act on trusted devices yet",
         )
-        .with_details(serde_json::json!({ "until": until }))
+        .with_details(serde_json::json!({ "until": cc_protocol::Timestamp::from(until) }))
     }
 
     /// `429 envelope_rate_limited` (protocol 1.7).
