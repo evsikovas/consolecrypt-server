@@ -134,9 +134,7 @@ mod tests {
     #[test]
     fn device_registered_shape() {
         let device_id = DeviceId::new();
-        let at = chrono::DateTime::parse_from_rfc3339("2026-10-21T10:00:00Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
+        let at = "2026-10-21T10:00:00Z".parse::<crate::Timestamp>().unwrap();
         let e = ServerEvent::DeviceRegistered {
             device_id,
             name: "Laptop".into(),

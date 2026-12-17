@@ -41,5 +41,5 @@ pub use error::{ApiError, ErrorCode};
 pub use ids::*;
 pub use version::{ProtocolVersion, PROTOCOL_VERSION};
 
-/// Timestamp type used across the protocol (RFC 3339, UTC).
-pub type Timestamp = chrono::DateTime<chrono::Utc>;
+mod timestamp;
+pub use timestamp::Timestamp;
