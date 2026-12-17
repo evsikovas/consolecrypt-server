@@ -7,7 +7,7 @@ resolver = "2"
 [package]
 name = "consolecrypt-server"
 description = "Self-hosted zero-knowledge sync server for ConsoleCrypt"
-version = "0.2.12"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.88"
 license = "AGPL-3.0-only"
