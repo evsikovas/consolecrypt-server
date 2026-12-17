@@ -628,7 +628,7 @@ fn code_caption_en(has_link: bool, what: &str) -> String {
 /// "48 часов", "1 час", "30 минут".
 pub(crate) fn duration_ru(d: Duration) -> String {
     let secs = d.as_secs();
-    if secs >= 3600 && secs % 3600 == 0 {
+    if secs >= 3600 && secs.is_multiple_of(3600) {
         let h = secs / 3600;
         format!("{h} {}", plural_ru(h, "час", "часа", "часов"))
     } else {
@@ -647,7 +647,7 @@ fn plural_ru<'a>(n: u64, one: &'a str, few: &'a str, many: &'a str) -> &'a str {
 
 pub(crate) fn duration_en(d: Duration) -> String {
     let secs = d.as_secs();
-    let (n, unit) = if secs >= 3600 && secs % 3600 == 0 {
+    let (n, unit) = if secs >= 3600 && secs.is_multiple_of(3600) {
         (secs / 3600, "hour")
     } else {
         (secs.div_ceil(60).max(1), "minute")
